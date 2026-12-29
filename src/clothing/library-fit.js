@@ -29,6 +29,6 @@ export function fitLibraryPiece({body,ref,frame,support},item,stretch){
     design.pose?.(cut,ref,frame,body,base,item)
   }
   const tree=bodyColliders(same?body:support,frame)[0].tree
-  project(tree,base,contacts,design.clearance)
+  project(tree,base,contacts,design.clearance,stretch?cut.indices:undefined)
   return {cut,base,contacts}
 }

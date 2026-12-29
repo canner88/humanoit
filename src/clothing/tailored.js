@@ -346,7 +346,7 @@ export function createTailored(body,item,{refresh,identity,prepared}={}){
       }
       child.captureMotion(frame, item, same)
       const tree = seatSkin(item, support, frame)
-      project(tree,base,contacts,nightDesigns[item.type]?.clearance)
+      project(tree,base,contacts,nightDesigns[item.type]?.clearance,!still&&!isRigid(item)?cut.indices:undefined)
       if(applied){
         original.set(base)
         if(rotations.every((v,i)=>Math.abs(v-applied.rotations[i])<1e-6)){
