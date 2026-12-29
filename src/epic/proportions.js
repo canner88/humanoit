@@ -1,6 +1,7 @@
 import {clamp,extent,normals,smooth} from '../math/mesh.js'
 import {footProportions,footProfile} from './foot-profile.js'
 import {readMeasures} from './tapes.js'
+import {selectedProportions,selectedWarp} from './refined-proportions.js'
 
 // Relative to the fitted identity, before posing. Linear dimensions are
 // percentages, landmark shifts are millimetres in the standing bind frame.
@@ -20,7 +21,7 @@ export const primaryProportions=[
   ['kneeZ','Knees forward',-40,40,'mm'],['ankleZ','Ankles forward',-30,30,'mm']
 ].map(([id,label,min,max,unit='%'])=>({id,label,min,max,unit,step:1,default:0}))
 
-export const proportions=[...primaryProportions,...footProportions]
+export const proportions=[...primaryProportions,...selectedProportions,...footProportions]
 
 // Existing fits (including rigged saves) rely on the original arm mask.
 // Only start a new mapping when there is no authored proportion field.
@@ -43,7 +44,7 @@ const mix=(x,y,t)=>x+(y-x)*t
 // the crown and soles fixed and taper each limb into the common trunk.
 export function proportionField(data,rest,settings,version=2){
   const fitFoot=footProfile(rest,data,settings)
-  const v=Object.fromEntries(primaryProportions.map(p=>[p.id,(settings[p.id]??0)/(p.unit==='mm'?1000:100)]))
+  const v=Object.fromEntries([...primaryProportions,...selectedProportions].map(p=>[p.id,(settings[p.id]??0)/(p.unit==='mm'?1000:100)]))
   const joint=name=>{
     const k=data.jointNames.indexOf(name)*3
     return Array.from(rest.joints.subarray(k,k+3))
@@ -56,7 +57,7 @@ export function proportionField(data,rest,settings,version=2){
   function segment(x,y,z,dx,dy,dz){
     return clamp((x*dx+y*dy+z*dz)/(dx*dx+dy*dy+dz*dz),0,1)
   }
-  function warp(a,i,anchor=a,unit=1){
+  function warp(a,i,anchor=a,unit=1,bone){
     const side=Math.sign(a[i]),x=Math.abs(a[i]),y=a[i+1],z=a[i+2]
     const leg=smooth(py,py-.16,y),foot=smooth(fy+.1,fy,y)
     const shin=smooth(ky+.13,ky-.08,y),knee=smooth(fy,ky,y)
@@ -117,6 +118,8 @@ export function proportionField(data,rest,settings,version=2){
     const rib=smooth(ax*.42,ax*.82,x)*smooth(ax*1.2,ax*.88,x)*
       smooth(ay-.2,ay-.11,y)*smooth(ay,ay-.075,y)*smooth(az,az+.056,z)
     X+=v.chestSide*rib
+    if(v.headScale||v.neckTop||v.neckLength||v.shoulderSlope||v.shoulderZ||v.upperBack||v.wrist)
+      [X,Y,Z]=selectedWarp(X,Y,Z,{x,y,z,tx:templateX,ty:templateY,tz:anchor[i+2]*unit,hy,hz,ex,ey,ez,wx,wy,wz,bone,arm,v})
     a[i]=side*X;a[i+1]=Y;a[i+2]=Z
     fitFoot?.(a,i)
   }
@@ -130,7 +133,7 @@ export function shapeProportions(data,rest,settings,version=2){
   for(let i=0;i<positions.length;i+=3)warp(positions,i,data.anchor)
   // The template joint archive uses centimetres, while anchors use metres.
   const unit=data.jointBase ? .01 : 1
-  for(let i=3;i<joints.length;i+=3)warp(joints,i,data.jointBase,unit)
+  for(let i=3;i<joints.length;i+=3)warp(joints,i,data.jointBase,unit,data.jointNames[i/3])
   const cm=Float32Array.from(positions,x=>x*100)
   const values=readMeasures(data,rest.samples,cm,rest.raw)
   return {...rest,positions,joints,values,normals:normals(positions,data.triangles)}
